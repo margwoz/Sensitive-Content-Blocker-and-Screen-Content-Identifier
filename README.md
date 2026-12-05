@@ -18,6 +18,9 @@ A lightweight, hotkey-driven Windows desktop and browser blocker written in Pyth
   * Dynamically formats domain and executable names into clean spoken names (e.g., `youtube.com` → `YouTube`, `whatsapp.root.exe` → `WhatsApp`).
 * **Full Undo History (`history.txt`):**
   * Tracks items added via hotkey **or** manually added to `blocklist.txt` (excluding initial defaults), allowing instant one-key removal.
+  * Prevents the removal of baseline "always block" applications and websites (i.e., Slack, Google Chat, etc.)
+* **Session Carry Over (`blocklist.txt`, `history.txt`):**
+  * After closing a session, any changes made to `blocklist.txt` and `history.txt` are preseved, meaning changes carry over between sessions.
 * **Audio Chimes & Text-to-Speech (TTS) Feedback:**
   * Distinct audio chimes for blocking, adding, undoing, and empty-history events.
   * Offline Windows SAPI5 voice readouts (`pyttsx3`) for active windows across primary and external monitors, current blocklist contents, available shortcuts, and shutdown confirmation.
@@ -34,7 +37,7 @@ A lightweight, hotkey-driven Windows desktop and browser blocker written in Pyth
 | **`Windows + Shift + U`** | Undo the most recently added app or website (works for both hotkey and manual `.txt` additions) |
 | **`Windows + Shift + Q`** | Speak aloud the frontmost active window on your primary laptop screen and external monitor |
 | **`Windows + Shift + B`** | Speak aloud all apps and websites currently on the blocklist |
-| **`Windows + Alt + I`** | Speak aloud all available keyboard shortcuts and what they do |
+| **`Windows + Shift + I`** | Speak aloud all available keyboard shortcuts and what they do |
 | **`Windows + Shift + X`** | Cleanly unhook all hotkeys, speak `"Closing blocker"`, and exit the program |
 
 > **Safety Safeguard:** System-critical processes (`cmd.exe`, `windowsterminal.exe`, `powershell.exe`, `explorer.exe`) cannot be added to the blocklist via `Windows + Shift + A`.
