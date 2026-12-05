@@ -20,7 +20,7 @@ A lightweight, hotkey-driven Windows desktop and browser blocker written in Pyth
   * Tracks items added via hotkey **or** manually added to `blocklist.txt` (excluding initial defaults), allowing instant one-key removal.
   * Prevents the removal of baseline "always block" applications and websites (i.e., Slack, Google Chat, etc.)
 * **Session Carry Over (`blocklist.txt`, `history.txt`):**
-  * After closing a session, any changes made to `blocklist.txt` and `history.txt` are preseved, meaning changes carry over between sessions.
+  * After closing a session, any changes made to `blocklist.txt` and `history.txt` are preserved, meaning changes carry over between sessions.
 * **Audio Chimes & Text-to-Speech (TTS) Feedback:**
   * Distinct audio chimes for blocking, adding, undoing, and empty-history events.
   * Offline Windows SAPI5 voice readouts (`pyttsx3`) for active windows across primary and external monitors, current blocklist contents, available shortcuts, and shutdown confirmation.
