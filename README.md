@@ -121,7 +121,6 @@ mail.google.com
 docs.google.com/spreadsheets
 chat.google.com
 slack.com
-web.whatsapp.com
 whatsapp.com
 discord.com
 ```
