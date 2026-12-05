@@ -1,3 +1,4 @@
+#required packages
 import time
 import os
 import ctypes
@@ -21,33 +22,32 @@ pyautogui.FAILSAFE = False
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 BLOCKLIST_FILE = os.path.join(SCRIPT_DIR, "blocklist.txt")
 HISTORY_FILE = os.path.join(SCRIPT_DIR, "history.txt")
-BROWSERS = ["chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe"]
+BROWSERS = ["chrome.exe", "msedge.exe", "firefox.exe"] #need to update to have exact .exe for firefox
 
-DEFAULT_APPS = ["whatsapp.root.exe", "discord.exe"]
+DEFAULT_APPS = ["whatsapp.root.exe", "discord.exe"] #start with just discord and WhatsApp blocked, can adjust as needed
 DEFAULT_SITES = [
     "mail.google.com",
     "docs.google.com/spreadsheets",
     "chat.google.com",
     "slack.com",
     "whatsapp.com",
-    "discord.com"
-]
+    "discord.com" 
+] #start with Gmail, Google Sheets, Google Chat, Slack, WhatsApp, and Discord webpages blocked
 
-last_blocklist_mtime = 0
-stop_event = threading.Event()
-blocklist_lock = threading.Lock()
-audio_lock = threading.Lock()
-exit_thread = None
-block_action_lock = threading.Lock()
-last_tab_close_time = 0.0
-last_add_hotkey_time = 0.0
+last_blocklist_mtime = 0 #track time between block actions to prevent concurrent/accidental blocks
+stop_event = threading.Event() #var for stop thread
+blocklist_lock = threading.Lock() #var for lock thread to prevent overwriting/incorrect read from the blocklist
+audio_lock = threading.Lock() #var for lock thread to prevent concurrent/blended audio
+exit_thread = None #default exit thread to none, assign only when actively exiting the program
+block_action_lock = threading.Lock() #var for block actions to prevent accidental/concurrent blocks
+last_tab_close_time = 0.0 #track time betwen close tab actions so only one tab closes at a time
+last_add_hotkey_time = 0.0 #track time between hotkey shortcuts to prevent interrupts, MIGHT NEED TO BE UPDATED BASED ON RESULTS OF MORE TESTING
 
 # Special overrides for multi-path services and irregular capitalization
 APP_FRIENDLY_NAMES = {
     "chrome.exe": "Google Chrome",
     "msedge.exe": "Microsoft Edge",
-    "firefox.exe": "Firefox",
-    "brave.exe": "Brave",
+    "firefox.exe": "Firefox", #firefox.exe needs to be updated to interface properly
     "code.exe": "Visual Studio Code",
     "windowsterminal.exe": "Windows Terminal",
     "powershell.exe": "PowerShell",
@@ -62,6 +62,7 @@ APP_FRIENDLY_NAMES = {
     "whatsapp.root.exe": "WhatsApp"
 }
 
+#not inclusive, but some revealed to us through testing. More for clarity's sake
 SITE_FRIENDLY_OVERRIDES = {
     "docs.google.com/document": "Google Docs",
     "docs.google.com/spreadsheets": "Google Sheets",
@@ -73,8 +74,8 @@ SITE_FRIENDLY_OVERRIDES = {
     "mail.google.com": "Gmail",
     "meet.google.com": "Google Meet",
     "chat.google.com": "Google Chat",
-    "web.whatsapp.com": "WhatsApp Web",
-    "whatsapp.com": "WhatsApp Web",
+    "web.whatsapp.com": "WhatsApp",
+    "whatsapp.com": "WhatsApp",
     "discord.com": "Discord",
     "youtube.com": "YouTube",
     "github.com": "GitHub",
@@ -82,36 +83,36 @@ SITE_FRIENDLY_OVERRIDES = {
 }
 
 
-# --- Dynamic String Formatting ---
+# --- Dynamic String Formatting Functions ---
 
 def format_friendly_app_name(exe_name):
     """Converts any executable name (e.g., 'whatsapp.root.exe') into a clean spoken name."""
-    clean = exe_name.lower().strip()
-    if clean in APP_FRIENDLY_NAMES:
-        return APP_FRIENDLY_NAMES[clean]
+    clean = exe_name.lower().strip() #convert to lowercase and remove any leading/trailing whitespace
+    if clean in APP_FRIENDLY_NAMES: #if one of our mappings 
+        return APP_FRIENDLY_NAMES[clean] #use mapping dict
 
-    base = clean.removesuffix(".root.exe").removesuffix(".exe")
-    return base.replace(".", " ").replace("-", " ").replace("_", " ").title()
+    base = clean.removesuffix(".root.exe").removesuffix(".exe") #remove root.exe or .exe to get just the application name, MAY NEED TO BE UPDATED BASED ON .EXE STRUCTURES THAT DON'T MATCH
+    return base.replace(".", " ").replace("-", " ").replace("_", " ").title() #replace periods, dashes, and underscores with spaces, convert to title case
 
 
 def format_friendly_site_name(site_entry):
     """Dynamically converts any domain or URL into a clean display name."""
-    clean = site_entry.lower().strip()
-    clean = clean.removeprefix("https://").removeprefix("http://").removeprefix("www.")
-    clean = clean.rstrip("/")
+    clean = site_entry.lower().strip() #convert to lowercase and remove any leading/trailing whitespace
+    clean = clean.removeprefix("https://").removeprefix("http://").removeprefix("www.") #remove web prefixes, MIGHT NEED TO UPDATE AS WE ENCOUNTER MORE CASES
+    clean = clean.rstrip("/") #remove anything to the right of the first '/' (extract only domain name)
 
-    if clean in SITE_FRIENDLY_OVERRIDES:
+    if clean in SITE_FRIENDLY_OVERRIDES: #if already in our mapping
         return SITE_FRIENDLY_OVERRIDES[clean]
 
-    host = clean.split("/")[0]
-    if host in SITE_FRIENDLY_OVERRIDES:
+    host = clean.split("/")[0] #gets domain name
+    if host in SITE_FRIENDLY_OVERRIDES: #if already in our mapping
         return SITE_FRIENDLY_OVERRIDES[host]
 
     # Specific UMich subdomains (e.g., atlas.ai.umich.edu -> "Atlas Ai (UMich)")
     if host.endswith(".umich.edu"):
         sub = host.removesuffix(".umich.edu")
         app_label = sub.replace(".", " ").replace("-", " ").replace("_", " ").title()
-        return f"{app_label} (UMich)"
+        return f"{app_label}"
 
     # Dynamically extract the core brand/domain name
     parts = host.split(".")
@@ -122,26 +123,26 @@ def format_friendly_site_name(site_entry):
     else:
         core = host
 
-    return core.replace("-", " ").replace("_", " ").title()
+    return core.replace("-", " ").replace("_", " ").title() #replace periods, dashes, and underscores with spaces, convert to title case
 
 
 # --- Speech & Window Helpers ---
 
 def _speak_sync(text):
     """Speaks text aloud synchronously with proper Windows COM initialization."""
-    pythoncom.CoInitialize()
+    pythoncom.CoInitialize() #intialize the windows component object model library on the current thread
     try:
-        engine = pyttsx3.init()
-        engine.setProperty('rate', 310)
-        engine.say(text)
-        engine.runAndWait()
+        engine = pyttsx3.init() #intialize the text-to-speech engine
+        engine.setProperty('rate', 310) #rate set to 310 words per minute, can adjust as needed
+        engine.say(text) #provide text to be spoken
+        engine.runAndWait() #queue audio playback
     finally:
-        pythoncom.CoUninitialize()
+        pythoncom.CoUninitialize() #halt library for this thread to prevent conflicting access
 
 
 def speak_text(text):
     """Speaks text aloud in a background thread."""
-    threading.Thread(target=_speak_sync, args=(text,), daemon=True).start()
+    threading.Thread(target=_speak_sync, args=(text,), daemon=True).start() #call the speak sync process
 
 
 def read_shortcuts_aloud():
@@ -154,41 +155,41 @@ def read_shortcuts_aloud():
         "Windows Shift B, read out all currently blocked apps and websites. "
         "Windows Shift I, read out this list of shortcuts. "
         "Windows Shift X, exit the blocker."
-    )
-    print(f"[SHORTCUTS READOUT] {summary}")
-    speak_text(summary)
+    ) #hardcoded text for shortcuts, will need to be updated as shortcuts are added/changed
+    print(f"[SHORTCUTS READOUT] {summary}") #terminal print for easy debugging
+    speak_text(summary) #call speak text func
 
 
 def format_window_summary(hwnd, raw_title):
     """Formats a window as 'App Name - Brief Summary'."""
     try:
-        _, pid = win32process.GetWindowThreadProcessId(hwnd)
-        proc_name = psutil.Process(pid).name().lower()
+        _, pid = win32process.GetWindowThreadProcessId(hwnd) #retrive the process Id of the application that owns a specific window
+        proc_name = psutil.Process(pid).name().lower() #look up a running system process by its process id and convert name to lower case
     except Exception:
         proc_name = ""
 
-    app_name = format_friendly_app_name(proc_name) if proc_name else "Unknown App"
-    parts = [p.strip() for p in raw_title.split(" - ") if p.strip()]
+    app_name = format_friendly_app_name(proc_name) if proc_name else "Unknown App" #get app name
+    parts = [p.strip() for p in raw_title.split(" - ") if p.strip()] #split on '-' and strips leading and trailing whitespace
 
     # Case 1: Web Browsers -> "Google Chrome - Site Name"
-    if proc_name in BROWSERS:
+    if proc_name in BROWSERS: #Chrome, MS Edge, Firefox
         if len(parts) > 1 and parts[-1].lower() in (
-            "google chrome", "microsoft edge", "mozilla firefox", "brave", "opera"
+            "google chrome", "microsoft edge", "mozilla firefox"
         ):
-            parts.pop()
+            parts.pop() #remove redunancy (i.e, "Google Chrome - google chrome:site" -> Google Chrome - Site)
 
         if len(parts) >= 2:
-            site_name = parts[-1]
+            site_name = parts[-1] #get site name
         elif parts:
             site_name = parts[0]
         else:
-            return app_name
+            return app_name #if no site open
 
         if "." in site_name and " " not in site_name:
             site_name = format_friendly_site_name(site_name)
 
         if len(site_name) > 30:
-            site_name = site_name[:30].rsplit(" ", 1)[0] + "..."
+            site_name = site_name[:30].rsplit(" ", 1)[0] + "..." #only provide the first 30 characters to keep output brief
 
         return f"{app_name} - {site_name}"
 
@@ -220,25 +221,25 @@ def describe_open_screens():
         if laptop_top and external_top:
             return False
 
-        if not win32gui.IsWindowVisible(hwnd) or win32gui.IsIconic(hwnd):
+        if not win32gui.IsWindowVisible(hwnd) or win32gui.IsIconic(hwnd): #returns true if a windpw is hidden or minimized
             return True
 
-        ex_style = win32gui.GetWindowLong(hwnd, win32con.GWL_EXSTYLE)
+        ex_style = win32gui.GetWindowLong(hwnd, win32con.GWL_EXSTYLE) #retrieve the current extended window styles of a specific Windows application window
         if ex_style & win32con.WS_EX_TOOLWINDOW:
             return True
 
-        left, top, right, bottom = win32gui.GetWindowRect(hwnd)
+        left, top, right, bottom = win32gui.GetWindowRect(hwnd) #retrieve the screen coordinates of a specific window's outer bounding box
         if (right - left) <= 0 or (bottom - top) <= 0:
             return True
 
-        title = win32gui.GetWindowText(hwnd).strip()
+        title = win32gui.GetWindowText(hwnd).strip() #retrieves the title bar of a specific window
         if not title or title in ignored_titles:
             return True
 
-        summary_label = format_window_summary(hwnd, title)
+        summary_label = format_window_summary(hwnd, title) #format the summary to be read aloud
 
-        monitor = win32api.MonitorFromWindow(hwnd, win32con.MONITOR_DEFAULTTONEAREST)
-        monitor_info = win32api.GetMonitorInfo(monitor)
+        monitor = win32api.MonitorFromWindow(hwnd, win32con.MONITOR_DEFAULTTONEAREST) #identify which monitor is displaying a window
+        monitor_info = win32api.GetMonitorInfo(monitor) #get details about the monitor
         is_primary = bool(monitor_info.get("Flags", 0) & win32con.MONITORINFOF_PRIMARY)
 
         if is_primary and laptop_top is None:
@@ -249,7 +250,7 @@ def describe_open_screens():
         return True
 
     try:
-        win32gui.EnumWindows(enum_windows_callback, None)
+        win32gui.EnumWindows(enum_windows_callback, None) #loop through all top-level windows and pass to this function
     except Exception:
         pass
 
@@ -259,14 +260,14 @@ def describe_open_screens():
     else:
         speech_parts.append("Laptop has no active windows.")
 
-    if external_top:
+    if external_top: #currently only configured to have one external monitor, can be adjusted as needed
         speech_parts.append(f"External monitor: {external_top}.")
     else:
-        speech_parts.append("External monitor has no active window.")
+        speech_parts.append("External monitor has no active window.") 
 
     summary = " ".join(speech_parts)
-    print(f"[SCREEN READOUT] {summary}")
-    speak_text(summary)
+    print(f"[SCREEN READOUT] {summary}") #print to terminal for debugging
+    speak_text(summary) #send text to be read
 
 
 # --- Domain Extraction & Live Blocklist File Management ---
@@ -284,7 +285,7 @@ def extract_base_domain(url):
     if not url.startswith(("http://", "https://")):
         url = "https://" + url
 
-    parsed = urlparse(url)
+    parsed = urlparse(url) #break into named attributes with tuple style access
     host = parsed.netloc.split(":")[0].lower().removeprefix("www.")
     path_parts = [p for p in parsed.path.lower().split("/") if p]
 
@@ -300,9 +301,6 @@ def extract_base_domain(url):
     if host.endswith(".umich.edu"):
         return host
 
-    # Keep web.whatsapp.com distinct from whatsapp.com
-    if host == "web.whatsapp.com":
-        return host
 
     # Standard domains
     parts = host.split(".")
@@ -433,14 +431,14 @@ def reload_blocklist_if_modified():
         with blocklist_lock:
             old_apps = set(blocklist["apps"])
             old_sites = set(blocklist["sites"])
-            new_apps, new_sites = _parse_blocklist_file()
+            new_apps, new_sites = _parse_blocklist_file() #extract new files
             history = list(blocklist["history"])
 
             for app in new_apps:
                 entry = f"app:{app}"
                 if app not in old_apps and app not in DEFAULT_APPS and entry not in history:
                     history.append(entry)
-                    print(f"[LIVE RELOAD] Added '{app}' to undo history.")
+                    print(f"[LIVE RELOAD] Added '{app}' to undo history.") #allows us to remove text added shortcuts
 
             for site in new_sites:
                 entry = f"site:{site}"
@@ -461,17 +459,17 @@ def reload_blocklist_if_modified():
         pass
 
 
-blocklist = load_blocklist()
+blocklist = load_blocklist() #intailize blocklist
 
 
 def read_blocklist_aloud():
     """Reads all currently blocked apps and websites aloud using dynamic formatting."""
-    reload_blocklist_if_modified()
+    reload_blocklist_if_modified() #check for changes
     with blocklist_lock:
         apps = list(blocklist.get("apps", []))
         sites = list(blocklist.get("sites", []))
 
-    if not apps and not sites:
+    if not apps and not sites: #if nothing on blocklist, unlikely but could happen if manually edited to be empty
         summary = "Your blocklist is currently empty."
         print(f"[BLOCKLIST READOUT] {summary}")
         speak_text(summary)
@@ -512,11 +510,11 @@ def play_block_chime():
 
 
 def play_undo_chime():
-    threading.Thread(target=_play_beep_serialized, args=([(578, 300)],), daemon=True).start()
+    threading.Thread(target=_play_beep_serialized, args=([(878, 300)],), daemon=True).start()
 
 
 def play_empty_chime():
-    threading.Thread(target=_play_beep_serialized, args=([(250, 120), (250, 120)],), daemon=True).start()
+    threading.Thread(target=_play_beep_serialized, args=([(250, 220)],), daemon=True).start()
 
 
 def play_add_chime():
@@ -527,9 +525,9 @@ def play_add_chime():
 
 def get_active_process_name():
     try:
-        hwnd = win32gui.GetForegroundWindow()
-        _, pid = win32process.GetWindowThreadProcessId(hwnd)
-        process = psutil.Process(pid)
+        hwnd = win32gui.GetForegroundWindow() #retrieve the window handle of the currently active window
+        _, pid = win32process.GetWindowThreadProcessId(hwnd) #get thread process id for currently active window
+        process = psutil.Process(pid) #create a process object for the actve process
         return process.name().lower()
     except Exception:
         return None
@@ -537,25 +535,25 @@ def get_active_process_name():
 
 def _get_top_browser_control():
     """Gets the top-level browser window control via HWND (never a webpage input box)."""
-    hwnd = win32gui.GetForegroundWindow()
+    hwnd = win32gui.GetForegroundWindow() #retrieve the window handle of the currently active window
     if not hwnd:
         return None
-    return auto.ControlFromHandle(hwnd)
+    return auto.ControlFromHandle(hwnd) #returns a UI automiation control object associated with the handle
 
 
 def get_browser_url():
     """Reads the browser address bar reliably even when focus is inside a webpage login/search box."""
-    initializer = auto.UIAutomationInitializerInThread()
+    initializer = auto.UIAutomationInitializerInThread() #start UI automation for active thread
     try:
-        window = _get_top_browser_control()
+        window = _get_top_browser_control() #get active browser
         if not window:
             return None
 
-        # Target the actual browser address bar (Chrome/Edge/Brave use 'Address and search bar')
+        # Target the actual browser address bar (Chrome/Edge use 'Address and search bar')
         address_bar = window.EditControl(Name="Address and search bar")
         if not address_bar.Exists(0, 0):
             # Fallback for Firefox or non-English locales
-            address_bar = window.EditControl(foundIndex=1)
+            address_bar = window.EditControl(foundIndex=1) #might need to be updated to get firefox working properly
 
         if not address_bar.Exists(0, 0):
             return None
@@ -571,7 +569,7 @@ def get_browser_url():
             except Exception:
                 pass
 
-        url = address_bar.GetValuePattern().Value
+        url = address_bar.GetValuePattern().Value #get address
         if not url:
             return None
 
@@ -584,7 +582,7 @@ def get_browser_url():
     except Exception:
         return None
     finally:
-        del initializer
+        del initializer #stop automation
 
 
 def close_active_browser_tab():
@@ -601,7 +599,7 @@ def close_active_browser_tab():
         if not window:
             return
 
-        tab_item = window.TabItemControl(IsSelected=True)
+        tab_item = window.TabItemControl(IsSelected=True) #get active tab
         if not tab_item.Exists(0, 0):
             tab_control = window.TabControl(searchDepth=10)
             if tab_control.Exists(0, 0):
@@ -619,7 +617,7 @@ def close_active_browser_tab():
             if not close_btn.Exists(0, 0):
                 close_btn = tab_item.ButtonControl(SubName="Close")
             if close_btn.Exists(0, 0):
-                close_btn.Invoke()
+                close_btn.Invoke() #invoke the selected shortcut
                 return
     except Exception:
         pass
@@ -627,20 +625,20 @@ def close_active_browser_tab():
         del initializer
 
     deadline = time.time() + 1.0
-    while time.time() < deadline and (keyboard.is_pressed('shift') or keyboard.is_pressed('windows')):
+    while time.time() < deadline and (keyboard.is_pressed('shift') or keyboard.is_pressed('windows')): #prevent accidental window closing
         time.sleep(0.03)
-    pyautogui.hotkey('ctrl', 'w')
+    pyautogui.hotkey('ctrl', 'w') #close tab
 
 def kill_app_by_name(target_name):
-    for proc in psutil.process_iter(['name']):
+    for proc in psutil.process_iter(['name']): #for process on our list
         try:
             if proc.info['name'].lower() == target_name:
-                proc.kill()
+                proc.kill() #kill app
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             pass
 
 
-# --- Hotkey Functions ---
+# --- Hotkey Blocker Functions ---
 
 def block_current_window():
     global last_add_hotkey_time
@@ -728,7 +726,7 @@ def check_and_block():
             blocked_apps = set(blocklist["apps"])
             blocked_sites = set(blocklist["sites"])
 
-        # 1. Check running desktop applications
+        #Check running desktop applications
         killed_apps = set()
         for proc in psutil.process_iter(['name']):
             try:
@@ -743,7 +741,7 @@ def check_and_block():
             print(f"Blocked app: {format_friendly_app_name(app_name)} ({app_name})")
             play_block_chime()
 
-        # 2. Check active browser URL
+        #Check active browser URL
         proc_name = get_active_process_name()
         if proc_name in BROWSERS:
             url = get_browser_url()
