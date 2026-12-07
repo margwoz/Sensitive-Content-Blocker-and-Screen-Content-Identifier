@@ -79,7 +79,7 @@ Install all third-party libraries via `pip`:
 
 ```powershell
 python -m pip install --upgrade pip
-pip install psutil pyautogui keyboard pywin32 uiautomation pyttsx3
+pip install psutil pyautogui keyboard pywin32 uiautomation pyttsx3 numpy sounddevice
 ```
 
 *(Optional)* Save a `requirements.txt` file for future installs:
@@ -124,6 +124,18 @@ slack.com
 whatsapp.com
 discord.com
 ```
+
+---
+
+## Audio Output (AirPods vs. External Display)
+
+The blocker's voice readouts and chimes play on the output device whose name contains `AUDIO_DEVICE_NAME` (default `"airpods"`, set near the top of `blocker.py`). All other audio (videos, demos, etc.) stays on the Windows default device.
+
+1. In **Settings → System → Sound**, set the default **Output** to the external display (e.g. "NVIDIA/Intel Display Audio" or the monitor's name).
+2. Pair the AirPods. If Windows switches the default output to them on connect, switch it back to the display.
+3. If the AirPods have a custom name, change `AUDIO_DEVICE_NAME` to part of that name (as shown in Sound settings).
+
+If the device isn't connected, the blocker falls back to the default device exactly as before. The low-quality "Headset … Hands-Free" Bluetooth entry is skipped automatically.
 
 ---
 

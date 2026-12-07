@@ -15,6 +15,8 @@ import pythoncom
 import uiautomation as auto
 from urllib.parse import urlparse
 import pyttsx3
+import numpy as np #builds the chime tones
+import sounddevice as sd #plays the chimes on a chosen audio device
 
 pyautogui.FAILSAFE = False
 
@@ -23,6 +25,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 BLOCKLIST_FILE = os.path.join(SCRIPT_DIR, "blocklist.txt")
 HISTORY_FILE = os.path.join(SCRIPT_DIR, "history.txt")
 BROWSERS = ["chrome.exe", "msedge.exe", "firefox.exe"] #need to update to have exact .exe for firefox
+AUDIO_DEVICE_NAME = "airpods" #this script's voice + chimes play on the output device whose name contains this (case-insensitive), all other audio stays on the Windows default device; falls back to the default device if not connected
 
 DEFAULT_APPS = ["whatsapp.root.exe", "discord.exe"] #start with just discord and WhatsApp blocked, can adjust as needed
 DEFAULT_SITES = [
@@ -126,6 +129,24 @@ def format_friendly_site_name(site_entry):
     return core.replace("-", " ").replace("_", " ").title() #replace periods, dashes, and underscores with spaces, convert to title case
 
 
+# --- Audio Output Device Routing ---
+
+def _route_to_audio_device(voice):
+    """Points a Windows SAPI voice at the AUDIO_DEVICE_NAME output device. Returns True if found, False if it stays on the default device."""
+    try:
+        outputs = voice.GetAudioOutputs() #list every audio output windows knows about
+        for i in range(outputs.Count):
+            token = outputs.Item(i)
+            name = token.GetDescription().lower() #e.g. "headphones (airpods pro stereo)"
+            #bluetooth headphones also show a low-quality "headset ... hands-free" entry for calls, skip it so audio quality doesn't drop
+            if AUDIO_DEVICE_NAME in name and "hands-free" not in name and "headset" not in name:
+                voice.AudioOutput = token
+                return True
+    except Exception:
+        pass #any problem means we simply keep the default device
+    return False
+
+
 # --- Speech & Window Helpers ---
 
 def _speak_sync(text):
@@ -133,6 +154,10 @@ def _speak_sync(text):
     pythoncom.CoInitialize() #intialize the windows component object model library on the current thread
     try:
         engine = pyttsx3.init() #intialize the text-to-speech engine
+        try:
+            _route_to_audio_device(engine.proxy._driver._tts) #send the voice to the airpods (pyttsx3's underlying windows voice object)
+        except AttributeError:
+            pass #if pyttsx3 ever changes internally, just speak on the default device
         engine.setProperty('rate', 310) #rate set to 310 words per minute, can adjust as needed
         engine.say(text) #provide text to be spoken
         engine.runAndWait() #queue audio playback
@@ -496,11 +521,41 @@ def read_blocklist_aloud():
 
 # --- Audio Chimes ---
 
+def _find_chime_device():
+    """Returns the sounddevice index of the AUDIO_DEVICE_NAME output device, or None if it isn't connected."""
+    try:
+        sd._terminate() #refresh the device list so airpods connected after startup are found
+        sd._initialize()
+        for index, device in enumerate(sd.query_devices()):
+            name = device['name'].lower()
+            #skip the low-quality bluetooth "headset ... hands-free" entry
+            if device['max_output_channels'] > 0 and AUDIO_DEVICE_NAME in name and "hands-free" not in name and "headset" not in name:
+                return index
+    except Exception:
+        pass
+    return None
+
+
+def _play_tone(freq, duration, device):
+    """Plays one (freq, duration_ms) tone on the given device, or with winsound.Beep on the default device if that fails."""
+    if device is not None:
+        try:
+            rate = 44100
+            t = np.arange(int(rate * duration / 1000)) / rate
+            tone = (0.5 * np.sin(2 * np.pi * freq * t)).astype(np.float32) #same pitch + length as winsound.Beep
+            sd.play(tone, rate, device=device, blocking=True)
+            return
+        except Exception:
+            pass
+    winsound.Beep(freq, duration) #original behavior on the default device
+
+
 def _play_beep_serialized(tones, gap=0.04):
     """Plays one or more (freq, duration_ms) tones sequentially without overlapping."""
     with audio_lock:
+        device = _find_chime_device()
         for i, (freq, duration) in enumerate(tones):
-            winsound.Beep(freq, duration)
+            _play_tone(freq, duration, device)
             if gap > 0 and i < len(tones) - 1:
                 time.sleep(gap)
 
