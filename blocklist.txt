@@ -1,0 +1,12 @@
+[APPS]
+whatsapp.root.exe
+discord.exe
+slack.exe
+
+[SITES]
+mail.google.com
+docs.google.com/spreadsheets
+chat.google.com
+slack.com
+whatsapp.com
+discord.com
