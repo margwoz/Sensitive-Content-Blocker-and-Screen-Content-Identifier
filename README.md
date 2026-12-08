@@ -79,7 +79,7 @@ Install all third-party libraries via `pip`:
 
 ```powershell
 python -m pip install --upgrade pip
-pip install psutil pyautogui keyboard pywin32 uiautomation pyttsx3
+pip install psutil pyautogui keyboard pywin32 uiautomation pyttsx3 numpy sounddevice
 ```
 
 *(Optional)* Save a `requirements.txt` file for future installs:
