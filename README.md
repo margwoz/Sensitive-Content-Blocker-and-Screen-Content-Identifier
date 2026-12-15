@@ -124,6 +124,7 @@ You can open `blocklist.txt` in any text editor while the program is running and
 [APPS]
 whatsapp.root.exe
 discord.exe
+slack.exe
 
 [SITES]
 mail.google.com
