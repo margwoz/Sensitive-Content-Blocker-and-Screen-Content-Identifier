@@ -1,14 +1,15 @@
 # Sensitive Content Blocker and Screen Content Identifier
-A lightweight, hotkey-driven Windows desktop and browser blocker written in Python. It runs quietly in the background, automatically closing blocked desktop applications and browser tabs while offering audio chimes, text-to-speech readouts, live `.txt` blocklist reloading, and one-key undo support.
+A lightweight, hotkey-driven Windows desktop and browser blocker written in Python. It runs quietly in the background, automatically minimizing blocked desktop applications and browser tabs while offering audio feedback via text-to-speech readouts, live `.txt` blocklist reloading, and one-key undo support.
 
 ---
 
 ## Features & Functionality
 
 * **Real-Time App & Website Blocking:**
-  * Terminates blocked desktop executables (`.exe`) automatically when launched.
-  * Detects active URLs in major Chromium/Gecko browsers (`Google Chrome`, `Microsoft Edge`, `Firefox`, `Brave`, `Opera`) via Windows UI Automation and closes strictly the offending tab—leaving the rest of your browser window untouched.
+  * Minimizes blocked desktop executables (`.exe`) automatically when launched.
+  * Detects active URLs in major Chromium/Gecko browsers (`Google Chrome`, `Microsoft Edge`, `Firefox`) via Windows UI Automation and minimizes strictly the offending tab—leaving the rest of your browser window untouched.
   * Ignores search queries and inline address bar autocomplete suggestions so typing in the search bar never triggers false blocks.
+  * Only minimizes tabs and windows detected on external monitors/displays, allowing for local navigation and use while the blocker is running.
 * **Granular URL & Subdomain Handling:**
   * Distinguishes individual Google Workspace apps (`docs.google.com/spreadsheets`, `mail.google.com`, `chat.google.com`, etc.).
   * Preserves specific subdomains for multi-service domains such as `*.umich.edu` (e.g., `atlas.ai.umich.edu` vs. `canvas.umich.edu`) and `web.whatsapp.com`.
@@ -21,11 +22,17 @@ A lightweight, hotkey-driven Windows desktop and browser blocker written in Pyth
   * Prevents the removal of baseline "always block" applications and websites (i.e., Slack, Google Chat, etc.)
 * **Session Carry Over (`blocklist.txt`, `history.txt`):**
   * After closing a session, any changes made to `blocklist.txt` and `history.txt` are preserved, meaning changes carry over between sessions.
-* **Audio Chimes & Text-to-Speech (TTS) Feedback:**
-  * Distinct audio chimes for blocking, adding, undoing, and empty-history events.
-  * Offline Windows SAPI5 voice readouts (`pyttsx3`) for active windows across primary and external monitors, current blocklist contents, available shortcuts, and shutdown confirmation.
+* **Google Doc Blocking:**
+* Blocks specifiic documents while leaving the overarching Google Doc domain intact.
+* **System Logs and Text Feedback:**
+* Writes system logs to `blocker.log` for easy debugging and minimal terminal clutter.
+* **Audio Text-to-Speech (TTS) Feedback:**
+  * Distinct audio feedback for blocking, adding, undoing, and empty-history events.
+  * Offline Windows SAPI5 voice readouts routed directly to the device JAWS is currently active on.
+  * Defaults to the system level audio device if no JAWS instance is active. 
 * **Keystroke Suppression:**
   * Global hotkeys suppress key pass-through so shortcut letters are never typed into active text fields or search bars.
+  * Window key functionality is preserved. 
 
 ---
 
@@ -79,7 +86,7 @@ Install all third-party libraries via `pip`:
 
 ```powershell
 python -m pip install --upgrade pip
-pip install psutil pyautogui keyboard pywin32 uiautomation pyttsx3 numpy sounddevice
+pip install psutil pyautogui keyboard pywin32 uiautomation pythoncom
 ```
 
 *(Optional)* Save a `requirements.txt` file for future installs:
@@ -105,6 +112,8 @@ project-folder/
 ├── blocker.py        # Main background monitor, UIA browser detector, hotkeys, and TTS engine
 ├── blocklist.txt     # Auto-generated & live-reloaded list of blocked [APPS] and [SITES]
 ├── history.txt       # Persistent stack of added items used by the Undo shortcut
+├── doc_titles.json   # Persistent stack of added Google Doc titles to be blocked
+├── blocker.log       # Written feedback regarding system executuion
 └── README.md         # Project documentation
 ```
 
