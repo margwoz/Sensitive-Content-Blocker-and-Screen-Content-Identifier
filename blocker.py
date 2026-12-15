@@ -16,6 +16,7 @@ import win32con
 import win32com.client
 import pythoncom
 import uiautomation as auto
+import sys
 from urllib.parse import urlparse
 
 pyautogui.FAILSAFE = False
@@ -26,6 +27,11 @@ BLOCKLIST_FILE = os.path.join(SCRIPT_DIR, "blocklist.txt")
 HISTORY_FILE = os.path.join(SCRIPT_DIR, "history.txt")
 DOC_TITLES_FILE = os.path.join(SCRIPT_DIR, "doc_titles.json")
 BROWSERS = ["chrome.exe", "msedge.exe", "firefox.exe"] #still needs to be updated to have exact firefox.exe present
+
+
+# Redirect console prints to a log file so JAWS doesn't read terminal output
+LOG_FILE = os.path.join(SCRIPT_DIR, "blocker.log")
+sys.stdout = open(LOG_FILE, "a", encoding="utf-8", buffering=1)
 
 # Permanent defaults that can NEVER be removed from the blocklist
 DEFAULT_APPS = [
@@ -103,32 +109,45 @@ _speech_ready = threading.Event()
 
 
 def _speech_worker():
-    """Keeps a single SAPI.SpVoice instance warm and pre-primed for instant speech."""
-    pythoncom.CoInitialize() #initalize windows COM for this thread
+    """Routes speech through JAWS if running, falling back to SAPI.SpVoice."""
+    pythoncom.CoInitialize()
+    jaws = None
+    speaker = None
+
     try:
-        speaker = win32com.client.Dispatch("SAPI.SpVoice") #dispatch the instance
-        speaker.Rate = 5
-        # Prime the SAPI5 audio pipeline silently on startup so the first real call has 0ms cold-start
-        speaker.Speak(" ", 1)
+        try:
+            jaws = win32com.client.Dispatch("FreedomSci.JawsApi")
+        except Exception:
+            jaws = None
+
         _speech_ready.set()
 
         while True:
-            item = _speech_queue.get() #get next thing to be spoken
+            item = _speech_queue.get()
             if item is None:
                 break
             text, wait_done = item
             try:
-                # Only pass SVSFPurgeBeforeSpeak (2) if currently speaking (RunningState == 2)
+                # JAWS first.
+                # SayString(text, True) interrupts current JAWS speech and returns True if JAWS is running.
+                if jaws is not None and jaws.SayString(text, False):
+                    continue
+
+                # Fallback to SAPI5 if JAWS is not running or not installed
+                if speaker is None:
+                    speaker = win32com.client.Dispatch("SAPI.SpVoice")
+                    speaker.Rate = 5
+
                 is_speaking = (speaker.Status.RunningState == 2)
                 if wait_done:
                     flags = 2 if is_speaking else 0
                 else:
-                    flags = (1 | 2) if is_speaking else 1 #async return to grab next item if set to 1
+                    flags = (1 | 2) if is_speaking else 1
                 speaker.Speak(text, flags)
             except Exception:
                 pass
     finally:
-        pythoncom.CoUninitialize() #delete COM instance
+        pythoncom.CoUninitialize()
 
 
 _speech_thread = threading.Thread(target=_speech_worker, daemon=True) #assing thread to speech

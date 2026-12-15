@@ -1,0 +1,29 @@
+Blocker is running!
+Blocklist saved at: C:\Users\margw\blocker\blocklist.txt
+  [Windows + Shift + A] -> Add active app, website, or specific Google Doc to blocklist
+  [Windows + Shift + U] -> Undo last removable add (protected defaults cannot be removed)
+  [Windows + Shift + Q] -> Query laptop and monitor screens for active applications
+  [Windows + Shift + B] -> Read all items currently on the blocklist
+  [Windows + Shift + I] -> Read all available shortcuts and what they do
+  [Windows + Shift + X] -> Exit script cleanly
+[SHORTCUTS READOUT] Available shortcuts: Windows Shift A, add the active app or specific webpage to the blocklist and minimize it if on an external monitor. Windows Shift U, undo the last removable item added to the blocklist. Windows Shift Q, read out the active windows on your laptop and external monitor. Windows Shift B, read out all currently blocked apps and websites. Windows Shift I, read out this list of shortcuts. Windows Shift X, exit the blocker.
+[SHORTCUTS READOUT] Available shortcuts: Windows Shift A, add the active app or specific webpage to the blocklist and minimize it if on an external monitor. Windows Shift U, undo the last removable item added to the blocklist. Windows Shift Q, read out the active windows on your laptop and external monitor. Windows Shift B, read out all currently blocked apps and websites. Windows Shift I, read out this list of shortcuts. Windows Shift X, exit the blocker.
+[BLOCKLIST READOUT] Blocked apps: WhatsApp, Discord, Slack. Blocked websites: Gmail, Google Sheets, Google Chat, Slack, WhatsApp, Discord.
+[SCREEN READOUT] Laptop screen: Windows Terminal - Windows PowerShell. External monitor has no active window.
+
+[EXIT] Windows + Shift + X pressed. Closing blocker...
+Blocker stopped.
+Blocker is running!
+Blocklist saved at: C:\Users\margw\blocker\blocklist.txt
+  [Windows + Shift + A] -> Add active app, website, or specific Google Doc to blocklist
+  [Windows + Shift + U] -> Undo last removable add (protected defaults cannot be removed)
+  [Windows + Shift + Q] -> Query laptop and monitor screens for active applications
+  [Windows + Shift + B] -> Read all items currently on the blocklist
+  [Windows + Shift + I] -> Read all available shortcuts and what they do
+  [Windows + Shift + X] -> Exit script cleanly
+[SHORTCUTS READOUT] Available shortcuts: Windows Shift A, add the active app or specific webpage to the blocklist and minimize it if on an external monitor. Windows Shift U, undo the last removable item added to the blocklist. Windows Shift Q, read out the active windows on your laptop and external monitor. Windows Shift B, read out all currently blocked apps and websites. Windows Shift I, read out this list of shortcuts. Windows Shift X, exit the blocker.
+[SCREEN READOUT] Laptop screen: Google Chrome - Netflix. External monitor has no active window.
+[BLOCKLIST READOUT] Blocked apps: WhatsApp, Discord, Slack. Blocked websites: Gmail, Google Sheets, Google Chat, Slack, WhatsApp, Discord.
+
+[EXIT] Windows + Shift + X pressed. Closing blocker...
+Blocker stopped.
