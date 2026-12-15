@@ -1,0 +1,8 @@
+#ignore log files
+blocker.log
+
+#ignore history files
+history.txt
+
+#ignore doc histories
+doc_titles.json
